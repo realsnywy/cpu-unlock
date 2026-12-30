@@ -69,12 +69,13 @@ scripts to `/usr/local/bin`, install the systemd service, and start it.
 ```bash
 systemctl status cpu-unlock.service
 base=/sys/class/powercap/intel-rapl-mmio/intel-rapl-mmio:0
-cat "$base/constraint_0_power_limit_uw" "$base/constraint_0_time_window_us"
+cat "$base/constraint_0_power_limit_uw" "$base/constraint_1_power_limit_uw"
 # on AC: 45000000/70000000 performance, 35000000/45000000 balanced,
-#        15000000 power-saver
+#        15000000/15000000 power-saver
 # on battery: 30000000/40000000 performance, 30000000/35000000 balanced,
-#             15000000 power-saver
-# time window: 1000000 (1 s)
+#             15000000/15000000 power-saver
+cat "$base/constraint_0_time_window_us"
+# time window: 1000000 requested (1 s; kernel reads back 999424 us)
 ```
 
 ## Change the values
