@@ -5,7 +5,7 @@ set -euo pipefail
 DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 
 if [ "$(id -u)" -ne 0 ]; then
-    exec sudo -- "$0" "$@"
+    exec sudo -- "$DIR/install.sh" "$@"
 fi
 
 # Remove anything left by earlier attempts.

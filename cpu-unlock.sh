@@ -69,11 +69,28 @@ else
     esac
 fi
 
+# setval FILE VALUE [TOLERANCE]
+# The kernel quantizes some sysfs values (e.g. the 1 s PL1 window reads back
+# as 999424 us), so allow a tolerance to avoid rewriting them every poll.
 setval() {
-    [ -e "$1" ] || return 0
-    cur=$(cat "$1" 2>/dev/null) || cur=
-    [ "$cur" = "$2" ] && return 0
-    printf '%s\n' "$2" 2>/dev/null > "$1"
+    file=$1
+    val=$2
+    tol=${3:-0}
+    [ -e "$file" ] || return 0
+    cur=$(cat "$file" 2>/dev/null) || cur=
+    if [ "$cur" = "$val" ]; then
+        return 0
+    fi
+    if [ "$tol" -gt 0 ] 2>/dev/null; then
+        case "$cur" in
+            ''|*[!0-9]*) ;;
+            *)
+                diff=$((cur - val))
+                [ "$diff" -lt 0 ] && diff=$((-diff))
+                [ "$diff" -le "$tol" ] && return 0 ;;
+        esac
+    fi
+    printf '%s\n' "$val" 2>/dev/null > "$file"
 }
 
 applied=
@@ -81,7 +98,7 @@ failed=
 for base in /sys/class/powercap/intel-rapl-mmio/intel-rapl-mmio:0 \
             /sys/class/powercap/intel-rapl/intel-rapl:0; do
     [ -e "$base/constraint_0_power_limit_uw" ] || continue
-    if setval "$base/constraint_0_time_window_us" "$PL1_WINDOW_US" &&
+    if setval "$base/constraint_0_time_window_us" "$PL1_WINDOW_US" 10000 &&
        setval "$base/constraint_0_power_limit_uw" "$PL1_UW" &&
        setval "$base/constraint_1_power_limit_uw" "$PL2_UW"; then
         applied=1

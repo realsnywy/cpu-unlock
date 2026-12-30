@@ -2,6 +2,9 @@
 # Re-assert the RAPL limits immediately on power-profile changes, with a
 # periodic safety poll for EC resets, AC changes and resume.
 INTERVAL=${CPU_UNLOCK_INTERVAL:-15}
+case "$INTERVAL" in
+    ''|0*|*[!0-9]*) INTERVAL=15 ;;
+esac
 MATCH="type='signal',interface='org.freedesktop.DBus.Properties',member='PropertiesChanged',path='/net/hadess/PowerProfiles'"
 
 apply() {
@@ -22,10 +25,14 @@ while :; do
     else
         sleep "$INTERVAL"
     fi
-    # Guard against a tight loop if dbus-monitor exits immediately (e.g. the
-    # system bus is unavailable or restarts).
+    # Keep the interval cadence even if dbus-monitor exits immediately (e.g.
+    # the system bus is unavailable or restarts).
     now=$(date +%s)
-    [ $((now - start)) -lt 1 ] && sleep 1
+    elapsed=$((now - start))
+    if [ "$elapsed" -lt "$INTERVAL" ]; then
+        [ "$elapsed" -lt 0 ] && elapsed=0
+        sleep $((INTERVAL - elapsed))
+    fi
     # Safety re-assert if no profile change arrived during the interval.
     apply
 done

@@ -89,8 +89,9 @@ not take effect.
 `PropertiesChanged` signal and applies immediately when the active profile
 changes. It also re-asserts the limits every **15 s** as a safety net for EC
 resets, AC changes and resume (override with `CPU_UNLOCK_INTERVAL`, e.g. via
-`systemctl edit cpu-unlock.service`). Writes are skipped when the value is
-already correct.
+`systemctl edit cpu-unlock.service` and adding
+`Environment=CPU_UNLOCK_INTERVAL=30` under `[Service]`). Writes are skipped
+when the value is already correct.
 
 The active profile is read with `busctl` rather than `powerprofilesctl` (a
 Python script that costs ~100 ms per call); steady-state overhead is negligible.
