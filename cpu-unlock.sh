@@ -1,0 +1,82 @@
+#!/bin/sh
+# Derive Intel RAPL package limits from the active power profile.
+# KDE / power-profiles-daemon is the single source of truth.
+#
+# AC:  performance 45W/70W, balanced 35W/45W, power-saver 15W/15W
+# DC:  performance 30W/40W, balanced 30W/35W, power-saver 15W/15W
+#
+# 45W/70W is the EC's own SPL/SPPT on the LOQ 15IAX9E. The package is
+# current-limited by the EC (ppt_cpu_cl = 35A), which tops out around 44W,
+# so a higher PL1 never actually binds. Keep the AC limit at the EC's SPL.
+# Balanced keeps a modest PL2 burst for responsive short tasks; power-saver
+# uses PL2 = PL1 so it has no higher-power bursts at all.
+#
+# The firmware leaves the PL1 averaging window at ~56 s. PL1 alone therefore
+# lets the package sit at PL2 for tens of seconds before the average catches
+# up. Force a 1 s PL1 window so the long-term limit binds promptly instead of
+# behaving like a much higher cap during normal workloads.
+
+# Query p-p-d over D-Bus directly. powerprofilesctl is a Python script and
+# costs ~100ms of CPU per call, which is far too much for a frequent poll.
+prof=$(busctl --system get-property \
+    net.hadess.PowerProfiles /net/hadess/PowerProfiles \
+    net.hadess.PowerProfiles ActiveProfile 2>/dev/null)
+prof=${prof#s \"}
+prof=${prof%\"}
+
+online=
+read -r online 2>/dev/null < /sys/class/power_supply/ADP0/online || online=
+
+# p-p-d may not be up yet during early boot; fall back to the platform
+# profile, then to AC state.
+if [ -z "$prof" ]; then
+    read -r plat 2>/dev/null < /sys/firmware/acpi/platform_profile || plat=
+    case "$plat" in
+        low-power)             prof=power-saver ;;
+        performance|balanced)  prof=$plat ;;
+    esac
+fi
+
+if [ -z "$prof" ]; then
+    if [ "$online" = "1" ]; then prof=performance; else prof=balanced; fi
+fi
+
+PL1_WINDOW_US=1000000
+
+# Never treat an unexpected/parsed-wrong profile as performance.
+case "$prof" in
+    power-saver|balanced|performance) ;;
+    *)
+        echo "cpu-unlock: unknown power profile '$prof', using balanced" >&2
+        prof=balanced ;;
+esac
+
+if [ "$online" = "1" ]; then
+    case "$prof" in
+        power-saver) PL1_UW=15000000; PL2_UW=15000000 ;;
+        balanced)    PL1_UW=35000000; PL2_UW=45000000 ;;
+        performance) PL1_UW=45000000; PL2_UW=70000000 ;;
+    esac
+else
+    case "$prof" in
+        power-saver) PL1_UW=15000000; PL2_UW=15000000 ;;
+        balanced)    PL1_UW=30000000; PL2_UW=35000000 ;;
+        performance) PL1_UW=30000000; PL2_UW=40000000 ;;
+    esac
+fi
+
+setval() {
+    [ -e "$1" ] || return 0
+    cur=
+    read -r cur 2>/dev/null < "$1" || true
+    [ "$cur" = "$2" ] && return 0
+    printf '%s\n' "$2" 2>/dev/null > "$1" || \
+        echo "cpu-unlock: failed to write $2 to $1" >&2
+}
+
+for base in /sys/class/powercap/intel-rapl-mmio/intel-rapl-mmio:0 \
+            /sys/class/powercap/intel-rapl/intel-rapl:0; do
+    setval "$base/constraint_0_time_window_us" "$PL1_WINDOW_US"
+    setval "$base/constraint_0_power_limit_uw" "$PL1_UW"
+    setval "$base/constraint_1_power_limit_uw" "$PL2_UW"
+done

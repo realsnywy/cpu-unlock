@@ -1,0 +1,19 @@
+[Unit]
+Description=Keep Intel RAPL limits in sync with the power profile
+Wants=power-profiles-daemon.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/cpu-unlock-watch.sh
+Restart=on-failure
+RestartSec=5
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/sys/class/powercap
+
+[Install]
+WantedBy=multi-user.target
