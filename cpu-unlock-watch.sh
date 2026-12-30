@@ -10,6 +10,7 @@ apply() {
 
 apply
 while :; do
+    start=$(date +%s)
     if command -v dbus-monitor >/dev/null 2>&1 &&
        command -v stdbuf >/dev/null 2>&1; then
         timeout "$INTERVAL" stdbuf -oL dbus-monitor --system "$MATCH" 2>/dev/null |
@@ -21,6 +22,10 @@ while :; do
     else
         sleep "$INTERVAL"
     fi
+    # Guard against a tight loop if dbus-monitor exits immediately (e.g. the
+    # system bus is unavailable or restarts).
+    now=$(date +%s)
+    [ $((now - start)) -lt 1 ] && sleep 1
     # Safety re-assert if no profile change arrived during the interval.
     apply
 done

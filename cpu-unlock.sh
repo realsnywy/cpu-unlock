@@ -24,18 +24,22 @@ prof=$(busctl --system get-property \
 prof=${prof#s \"}
 prof=${prof%\"}
 
-online=
-read -r online 2>/dev/null < /sys/class/power_supply/ADP0/online || online=
+online=$(cat /sys/class/power_supply/ADP0/online 2>/dev/null) || online=
 
 # p-p-d may not be up yet during early boot; fall back to the platform
 # profile, then to AC state.
 if [ -z "$prof" ]; then
-    read -r plat 2>/dev/null < /sys/firmware/acpi/platform_profile || plat=
+    plat=$(cat /sys/firmware/acpi/platform_profile 2>/dev/null) || plat=
     case "$plat" in
         low-power)             prof=power-saver ;;
         performance|balanced)  prof=$plat ;;
     esac
 fi
+
+case "$online" in
+    0|1) ;;
+    *) echo "cpu-unlock: unknown AC state '$online', using battery limits" >&2 ;;
+esac
 
 if [ -z "$prof" ]; then
     if [ "$online" = "1" ]; then prof=performance; else prof=balanced; fi
@@ -67,16 +71,29 @@ fi
 
 setval() {
     [ -e "$1" ] || return 0
-    cur=
-    read -r cur 2>/dev/null < "$1" || true
+    cur=$(cat "$1" 2>/dev/null) || cur=
     [ "$cur" = "$2" ] && return 0
-    printf '%s\n' "$2" 2>/dev/null > "$1" || \
-        echo "cpu-unlock: failed to write $2 to $1" >&2
+    printf '%s\n' "$2" 2>/dev/null > "$1"
 }
 
+applied=
+failed=
 for base in /sys/class/powercap/intel-rapl-mmio/intel-rapl-mmio:0 \
             /sys/class/powercap/intel-rapl/intel-rapl:0; do
-    setval "$base/constraint_0_time_window_us" "$PL1_WINDOW_US"
-    setval "$base/constraint_0_power_limit_uw" "$PL1_UW"
-    setval "$base/constraint_1_power_limit_uw" "$PL2_UW"
+    [ -e "$base/constraint_0_power_limit_uw" ] || continue
+    if setval "$base/constraint_0_time_window_us" "$PL1_WINDOW_US" &&
+       setval "$base/constraint_0_power_limit_uw" "$PL1_UW" &&
+       setval "$base/constraint_1_power_limit_uw" "$PL2_UW"; then
+        applied=1
+    else
+        failed="$failed $base"
+    fi
 done
+
+if [ -z "$applied" ]; then
+    if [ -n "$failed" ]; then
+        echo "cpu-unlock: failed to write RAPL limits on:$failed" >&2
+    else
+        echo "cpu-unlock: no RAPL domain found" >&2
+    fi
+fi

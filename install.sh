@@ -19,7 +19,6 @@ install -m 755 "$DIR/cpu-unlock-watch.sh" /usr/local/bin/cpu-unlock-watch.sh
 install -m 644 "$DIR/cpu-unlock.service"  /etc/systemd/system/cpu-unlock.service
 
 systemctl daemon-reload
-udevadm control --reload-rules
 systemctl enable --now cpu-unlock.service
 
 # Apply immediately so the report below is accurate.

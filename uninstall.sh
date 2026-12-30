@@ -25,6 +25,5 @@ for base in /sys/class/powercap/intel-rapl-mmio/intel-rapl-mmio:0 \
 done
 
 systemctl daemon-reload
-udevadm control --reload-rules
 
 echo "Uninstalled. RAPL limits restored to 45 W / 70 W until reboot."
