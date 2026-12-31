@@ -1,7 +1,11 @@
 [Unit]
 Description=Keep Intel RAPL limits in sync with the power profile
+# Do not order this unit After=power-profiles-daemon.service: p-p-d itself is
+# ordered After=multi-user.target, while this unit is WantedBy=multi-user.target.
+# That combination forms an ordering cycle at boot and systemd deletes this
+# unit's start job. The watcher tolerates p-p-d starting later (it falls back
+# until the bus is available, listens for profile changes, and polls every 15 s).
 Wants=power-profiles-daemon.service
-After=power-profiles-daemon.service
 
 [Service]
 Type=simple

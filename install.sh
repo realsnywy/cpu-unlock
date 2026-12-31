@@ -25,6 +25,13 @@ systemctl enable --now cpu-unlock.service
 /usr/local/bin/cpu-unlock.sh
 sleep 1
 
+if ! systemctl is-active --quiet cpu-unlock.service; then
+    echo "ERROR: cpu-unlock.service did not stay active after install." >&2
+    systemctl --no-pager --lines=20 status cpu-unlock.service >&2 || true
+    journalctl --no-pager -n 20 -u cpu-unlock.service >&2 || true
+    exit 1
+fi
+
 echo
 echo "Installed and running."
 prof=$(busctl --system get-property \
