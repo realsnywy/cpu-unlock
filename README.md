@@ -29,8 +29,11 @@ light tasks sit below them and are unaffected, while sustained loads run cooler.
 
 PL1 is only an average over `constraint_0_time_window_us`. The firmware leaves
 that window at ~56 s, which lets the package sit above PL1 for tens of seconds
-before the average catches up. The script sets the PL1 time window to 1 s so
-the limit binds promptly. Performance and balanced keep a PL2 burst; power-saver
+before the average catches up. The script sets the PL1 time window to 20 s,
+matching the lowest value Windows / Lenovo Legion Toolkit exposes (LLT's default
+is 28 s). This smooths bursts without clamping almost immediately, as a 1 s
+window can (per-second boost/clamp frame-time spikes), while still enforcing
+PL1 on sustained loads. Performance and balanced keep a PL2 burst; power-saver
 uses PL2 = PL1 so it has none.
 
 ## CPU vs GPU power sharing
@@ -75,7 +78,7 @@ cat "$base/constraint_0_power_limit_uw" "$base/constraint_1_power_limit_uw"
 # on battery: 30000000/40000000 performance, 30000000/35000000 balanced,
 #             15000000/15000000 power-saver
 cat "$base/constraint_0_time_window_us"
-# time window: 1000000 requested (1 s; kernel reads back 999424 us)
+# time window: 20000000 requested (20 s; kernel reads back ~19999216 us)
 ```
 
 ## Change the values
@@ -131,7 +134,7 @@ From the repository directory:
 ```
 
 Uninstall restores the generic limits to 45 W / 70 W until the next reboot
-(the 1 s PL1 window also remains until reboot), when the firmware's own
+(the 20 s PL1 window also remains until reboot), when the firmware's own
 settings return.
 
 ## Files

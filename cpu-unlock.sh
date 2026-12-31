@@ -11,10 +11,11 @@
 # Balanced keeps a modest PL2 burst for responsive short tasks; power-saver
 # uses PL2 = PL1 so it has no higher-power bursts at all.
 #
-# The firmware leaves the PL1 averaging window at ~56 s. PL1 alone therefore
-# lets the package sit at PL2 for tens of seconds before the average catches
-# up. Force a 1 s PL1 window so the long-term limit binds promptly instead of
-# behaving like a much higher cap during normal workloads.
+# The firmware leaves the PL1 averaging window at ~56 s. A 1 s window clamps
+# almost immediately and can produce per-second boost/clamp frame-time spikes.
+# Use 20 s instead: the lowest Windows / Lenovo Legion Toolkit exposes (LLT's
+# default is 28 s). This smooths bursts while still enforcing PL1 on sustained
+# loads, well below the firmware's 56 s window.
 
 # Query p-p-d over D-Bus directly. powerprofilesctl is a Python script and
 # costs ~100ms of CPU per call, which is far too much for a frequent poll.
@@ -45,7 +46,7 @@ if [ -z "$prof" ]; then
     if [ "$online" = "1" ]; then prof=performance; else prof=balanced; fi
 fi
 
-PL1_WINDOW_US=1000000
+PL1_WINDOW_US=20000000
 
 # Never treat an unexpected/parsed-wrong profile as performance.
 case "$prof" in
@@ -70,8 +71,8 @@ else
 fi
 
 # setval FILE VALUE [TOLERANCE]
-# The kernel quantizes some sysfs values (e.g. the 1 s PL1 window reads back
-# as 999424 us), so allow a tolerance to avoid rewriting them every poll.
+# The kernel quantizes some sysfs values (e.g. the 20 s PL1 window reads back
+# as 19999216 us), so allow a tolerance to avoid rewriting them every poll.
 setval() {
     file=$1
     val=$2
