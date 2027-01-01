@@ -10,9 +10,11 @@ clock. This script keeps RAPL in sync with the active power profile via
 | balanced      | 35 W / 45 W    | 30 W / 35 W    |
 | power-saver   | 15 W / 15 W    | 15 W / 15 W    |
 
-Performance keeps the full burst for gaming on AC and a conservative cap on
-battery. Balanced is the quiet daily profile with a modest short burst so app
-launches and page loads stay snappy. Power-saver is a strict 15 W profile for
+These are the intended quiet-daily values. Performance keeps the full burst
+for gaming on AC and a conservative cap on battery. Balanced deliberately stays
+at 35 W sustained / 45 W short burst: light daily tasks already sit below PL1,
+and raising balanced mostly adds heat and fan noise under sustained loads
+without making normal work faster. Power-saver is a strict 15 W profile for
 maximum battery life and near-silent AC operation; it has no bursts.
 
 `power-profiles-daemon` stays in charge of EPP and the platform profile. This

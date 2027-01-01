@@ -8,8 +8,11 @@
 # 45W/70W is the EC's own SPL/SPPT on the LOQ 15IAX9E. The package is
 # current-limited by the EC (ppt_cpu_cl = 35A), which tops out around 44W,
 # so a higher PL1 never actually binds. Keep the AC limit at the EC's SPL.
-# Balanced keeps a modest PL2 burst for responsive short tasks; power-saver
-# uses PL2 = PL1 so it has no higher-power bursts at all.
+# Balanced intentionally stays at 35W/45W for quiet daily use: light daily
+# tasks already sit below PL1, and raising balanced mostly adds heat/fan noise
+# on sustained loads without making normal work faster. It keeps a modest PL2
+# burst for responsive short tasks; power-saver uses PL2 = PL1 so it has no
+# higher-power bursts at all. Use performance (45W/70W) for gaming/heavy loads.
 #
 # The firmware leaves the PL1 averaging window at ~56 s. A 1 s window clamps
 # almost immediately and can produce per-second boost/clamp frame-time spikes.
